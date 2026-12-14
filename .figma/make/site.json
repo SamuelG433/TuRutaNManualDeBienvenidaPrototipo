@@ -1,0 +1,10 @@
+{
+  "description": "Muestra la identidad visual de Ruta N en sus pantallas, con el logo oficial y la letra N como elemento gráfico de fondo.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
