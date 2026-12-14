@@ -49,7 +49,11 @@ export default function App() {
   const running = activeChapter !== null ? `${caps[activeChapter].numero}  ${caps[activeChapter].titulo}` : page === 1 ? "Portada" : "Manual de bienvenida";
   const scale = fit * zoom;
 
-  const goTo = (target: number) => setPage(Math.min(TOTAL, Math.max(1, target)));
+  const goTo = (target: number) => {
+    const nextPage = Math.min(TOTAL, Math.max(1, target));
+    setPage(nextPage);
+    setPageInput(String(nextPage % 2 === 0 ? nextPage - 1 : nextPage));
+  };
   const next = () => goTo(spreadStart + 2);
   const prev = () => goTo(spreadStart - 2);
   const setSafeZoom = (value: number) => setZoom(Math.min(1.8, Math.max(.7, value)));
@@ -58,8 +62,6 @@ export default function App() {
     try { localStorage.setItem(LS_PAGE, String(page)); } catch { /* almacenamiento no disponible */ }
     history.replaceState(null, "", `#pagina-${page}`);
   }, [page]);
-
-  useEffect(() => setPageInput(String(spreadStart)), [spreadStart]);
 
   useEffect(() => {
     const onFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
