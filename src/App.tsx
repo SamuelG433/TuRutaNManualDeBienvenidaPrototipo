@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Expand, List, Minus, Plus } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Expand, List, Minimize2, Minus, Plus } from "lucide-react";
 import { manual as rawManual } from "./data/manual";
 import type { Capitulo, Manual } from "./data/types";
 import { PageView } from "./components/PageView";
@@ -36,6 +36,8 @@ export default function App() {
   const [continuo, setContinuo] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [pageInput, setPageInput] = useState(String(page));
   const idxBtn = useRef<HTMLButtonElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
 
@@ -56,6 +58,14 @@ export default function App() {
     try { localStorage.setItem(LS_PAGE, String(page)); } catch { /* almacenamiento no disponible */ }
     history.replaceState(null, "", `#pagina-${page}`);
   }, [page]);
+
+  useEffect(() => setPageInput(String(spreadStart)), [spreadStart]);
+
+  useEffect(() => {
+    const onFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => document.removeEventListener("fullscreenchange", onFullscreen);
+  }, []);
 
   useEffect(() => {
     const resize = () => {
@@ -100,6 +110,12 @@ export default function App() {
     else void document.documentElement.requestFullscreen();
   };
 
+  const commitPageInput = () => {
+    const target = Number(pageInput);
+    if (Number.isFinite(target) && target >= 1 && target <= TOTAL) goTo(target);
+    else setPageInput(String(spreadStart));
+  };
+
   const goFromIndex = (target: number) => {
     setContinuo(false);
     goTo(target);
@@ -138,23 +154,25 @@ export default function App() {
           </div>
         </div>
         <div className="reader-tools" aria-label="Herramientas del lector">
-          <button type="button" className="reader-icon" onClick={() => setSafeZoom(zoom - .1)} disabled={zoom <= .7} aria-label="Alejar">
+          <button type="button" className="reader-icon" onClick={() => setSafeZoom(zoom - .1)} disabled={zoom <= .7} aria-label="Alejar" title="Alejar (−)">
             <Minus size={19} aria-hidden />
           </button>
-          <button type="button" className="zoom-value" onClick={() => setZoom(1)} aria-label="Ajustar página a la pantalla">{Math.round(zoom * 100)}%</button>
-          <button type="button" className="reader-icon" onClick={() => setSafeZoom(zoom + .1)} disabled={zoom >= 1.8} aria-label="Acercar">
+          <button type="button" className="zoom-value" onClick={() => setZoom(1)} aria-label="Restablecer zoom al cien por ciento" title="Restablecer zoom">{Math.round(zoom * 100)}%</button>
+          <button type="button" className="reader-icon" onClick={() => setSafeZoom(zoom + .1)} disabled={zoom >= 1.8} aria-label="Acercar" title="Acercar (+)">
             <Plus size={19} aria-hidden />
           </button>
-          <button type="button" className="reader-icon fullscreen" onClick={toggleFullscreen} aria-label="Pantalla completa">
-            <Expand size={19} aria-hidden />
+          <button type="button" className="reader-icon fullscreen" onClick={toggleFullscreen}
+            aria-label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"} aria-pressed={fullscreen}
+            title={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}>
+            {fullscreen ? <Minimize2 size={19} aria-hidden /> : <Expand size={19} aria-hidden />}
           </button>
-          <button ref={idxBtn} type="button" className="reader-index" onClick={() => setDrawer(true)} aria-haspopup="dialog">
+          <button ref={idxBtn} type="button" className="reader-index" onClick={() => setDrawer(true)} aria-haspopup="dialog" title="Abrir índice">
             <List size={20} aria-hidden /><span>Índice</span>
           </button>
         </div>
       </header>
 
-      <main className="reader-main" aria-roledescription="lector de libro">
+      <main className="reader-main" aria-label="Lector de libro abierto" aria-roledescription="lector de libro">
         <button type="button" className="page-arrow previous" onClick={prev} disabled={spreadStart === 1} aria-label="Pliego anterior">
           <ChevronLeft size={30} strokeWidth={1.5} aria-hidden />
         </button>
@@ -197,7 +215,11 @@ export default function App() {
         <button type="button" className="footer-nav" onClick={prev} disabled={spreadStart === 1}><ChevronLeft size={18} aria-hidden /><span>Anterior</span></button>
         <div className="reader-position">
           <div className="reader-progress" aria-hidden><i style={{ width: `${spreadEnd / TOTAL * 100}%` }} /></div>
-          <label>Páginas <input type="number" min="1" max={TOTAL} value={spreadStart} onChange={(event) => goTo(Number(event.target.value) || 1)} />–{spreadEnd} de {TOTAL}</label>
+          <label>Páginas <input type="number" min="1" max={TOTAL} inputMode="numeric" value={pageInput}
+            onChange={(event) => setPageInput(event.target.value)}
+            onBlur={commitPageInput}
+            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+            aria-label={`Ir a una página entre 1 y ${TOTAL}`} />–{spreadEnd} de {TOTAL}</label>
         </div>
         <button type="button" className="footer-nav primary" onClick={next} disabled={spreadEnd === TOTAL}><span>Siguiente</span><ChevronRight size={18} aria-hidden /></button>
       </footer>

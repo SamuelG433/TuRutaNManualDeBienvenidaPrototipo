@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
 import type { Bloque, Manual } from "../data/types";
 import { Rich, plainText } from "./Rich";
@@ -30,6 +30,7 @@ function blockTexts(b: Bloque): string[] {
 export function IndexDrawer({ manual, open, activeChapter, continuo, onToggleContinuo, onClose, onGo }: Props) {
   const [q, setQ] = useState("");
   const closeRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (open) closeRef.current?.focus();
@@ -69,6 +70,20 @@ export function IndexDrawer({ manual, open, activeChapter, continuo, onToggleCon
   }, [manual, activeChapter]);
 
   const go = (page: number) => { onGo(page); onClose(); };
+  const trapFocus = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab") return;
+    const focusable = drawerRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex='-1'])");
+    if (!focusable?.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
   const snippet = (t: string) => {
     const s = plainText(t);
     const i = s.toLocaleLowerCase("es").indexOf(q.trim().toLocaleLowerCase("es"));
@@ -80,7 +95,7 @@ export function IndexDrawer({ manual, open, activeChapter, continuo, onToggleCon
   return (
     <div className="drawer-wrap">
       <div className="scrim" onClick={onClose} aria-hidden />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <aside ref={drawerRef} className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" onKeyDown={trapFocus}>
         <div className="dhead">
           <h2 id="drawer-title" className="dtitle">Índice</h2>
           <button ref={closeRef} type="button" className="ibtn" aria-label="Cerrar índice" onClick={onClose}>
