@@ -113,8 +113,8 @@ button { font-family: inherit; cursor: pointer; }
 
 .cover, .back { background: var(--rn-theme-identity); color: #fff; }
 .cover-in { position: absolute; inset: 0; padding: 64px; overflow: hidden; }
-.cw { color: var(--lime); width: 620px; height: 515px; right: -170px; top: -110px; }
-.bw { color: var(--lime); width: 620px; height: 515px; right: -100px; top: -120px; }
+.cover .cw { color: var(--lime); width: 540px; height: 448px; right: -48px; top: -28px; opacity: .32; }
+.back .bw { color: var(--lime); width: 540px; height: 448px; right: -48px; top: -28px; opacity: .32; }
 .c-kick { position: relative; font-size: 14px; font-weight: 700; letter-spacing: .08em; color: var(--rn-c-verde-400); margin-bottom: 24px; }
 .c-t { position: relative; display: flex; flex-direction: column; font-family: var(--font-display); font-size: 92px; line-height: .92; letter-spacing: -.035em; font-weight: 900; }
 .c-t .lime { color: var(--lime); font-size: 48px; letter-spacing: -.02em; margin-top: 16px; line-height: 1; }
@@ -254,7 +254,7 @@ button { font-family: inherit; cursor: pointer; }
 .mpage .c-t .lime { font-size: clamp(28px, 8vw, 48px); }
 .mpage .c-lines { margin-top: 32px; }
 .mpage .c-l { font-size: 19px; }
-.mpage .cw { width: 450px; height: 373px; right: -125px; top: -75px; }
+.mpage .cover .cw, .mpage .back .bw { width: 390px; height: 323px; right: -44px; top: -18px; opacity: .32; }
 .mpage .brand-logo.on-dark { left: 24px; bottom: 24px; }
 .mpage .opener { padding: 32px 24px; }
 .mpage .op-n { font-size: clamp(140px, 40vw, 240px); }
