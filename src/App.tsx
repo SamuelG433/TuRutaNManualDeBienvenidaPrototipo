@@ -61,7 +61,7 @@ export default function App() {
     const resize = () => {
       const horizontalSpace = window.innerWidth < 760 ? 28 : 210;
       const verticalSpace = window.innerWidth < 760 ? 180 : 190;
-      setFit(Math.min(1, (window.innerWidth - horizontalSpace) / 1160, (window.innerHeight - verticalSpace) / 700));
+      setFit(Math.min(1, (window.innerWidth - horizontalSpace) / 1272, (window.innerHeight - verticalSpace) / 710));
     };
     resize();
     window.addEventListener("resize", resize);
@@ -155,30 +155,35 @@ export default function App() {
       </header>
 
       <main className="reader-main" aria-roledescription="lector de libro">
-        <nav className="reader-chapters" aria-label="Capítulos">
-          {caps.map((chapter, index) => (
-            <button key={chapter.numero} type="button" className={index === activeChapter ? "active" : ""}
-              style={{ ["--chapter" as string]: chapter.color, color: chapter.tinta }}
-              onClick={() => goTo(chapter.pagina)} aria-label={`Capítulo ${chapter.numero}: ${chapter.titulo}`} aria-current={index === activeChapter ? "page" : undefined}>
-              {chapter.numero}
-            </button>
-          ))}
-        </nav>
-
         <button type="button" className="page-arrow previous" onClick={prev} disabled={spreadStart === 1} aria-label="Pliego anterior">
           <ChevronLeft size={30} strokeWidth={1.5} aria-hidden />
         </button>
 
         <div className="reader-scroll">
-          <div className="reader-canvas" style={{ width: 1160 * scale, height: 700 * scale }}>
-            <div className="reader-spread" key={spreadStart} style={{ transform: `scale(${scale})` }}>
-              <div className="reader-leaf left">
-                <PageView page={leftPage} capitulos={caps} side="l" onGo={goFromIndex} />
+          <div className="reader-canvas" style={{ width: 1272 * scale, height: 710 * scale }}>
+            <div className="reader-stage" key={spreadStart} style={{ transform: `scale(${scale})` }}>
+              <div className="reader-spread">
+                {caps.map((chapter, index) => {
+                  const onLeft = activeChapter !== null && index < activeChapter;
+                  return (
+                    <button key={chapter.numero} type="button"
+                      className={`reader-tab ${onLeft ? "left" : "right"}${index === activeChapter ? " active" : ""}`}
+                      style={{ ["--chapter" as string]: chapter.color, color: chapter.tinta, top: 56 + index * 76 }}
+                      onClick={() => goTo(chapter.pagina)}
+                      aria-label={`Capítulo ${chapter.numero}: ${chapter.titulo}`}
+                      aria-current={index === activeChapter ? "page" : undefined}>
+                      {chapter.numero}
+                    </button>
+                  );
+                })}
+                <div className="reader-leaf left">
+                  <PageView page={leftPage} capitulos={caps} side="l" onGo={goFromIndex} />
+                </div>
+                <div className="reader-leaf right">
+                  {rightPage && <PageView page={rightPage} capitulos={caps} side="r" onGo={goFromIndex} />}
+                </div>
+                <span className="reader-spine" aria-hidden />
               </div>
-              <div className="reader-leaf right">
-                {rightPage && <PageView page={rightPage} capitulos={caps} side="r" onGo={goFromIndex} />}
-              </div>
-              <span className="reader-spine" aria-hidden />
             </div>
           </div>
         </div>
