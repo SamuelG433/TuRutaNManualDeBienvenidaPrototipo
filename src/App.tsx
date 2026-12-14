@@ -40,13 +40,16 @@ export default function App() {
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const activeChapter = pages[page - 1]?.capitulo ?? null;
-  const current = pages[page - 1];
+  const spreadStart = page % 2 === 0 ? page - 1 : page;
+  const leftPage = pages[spreadStart - 1];
+  const rightPage = pages[spreadStart];
+  const spreadEnd = Math.min(spreadStart + 1, TOTAL);
   const running = activeChapter !== null ? `${caps[activeChapter].numero}  ${caps[activeChapter].titulo}` : page === 1 ? "Portada" : "Manual de bienvenida";
   const scale = fit * zoom;
 
   const goTo = (target: number) => setPage(Math.min(TOTAL, Math.max(1, target)));
-  const next = () => goTo(page + 1);
-  const prev = () => goTo(page - 1);
+  const next = () => goTo(spreadStart + 2);
+  const prev = () => goTo(spreadStart - 2);
   const setSafeZoom = (value: number) => setZoom(Math.min(1.8, Math.max(.7, value)));
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function App() {
     const resize = () => {
       const horizontalSpace = window.innerWidth < 760 ? 28 : 210;
       const verticalSpace = window.innerWidth < 760 ? 180 : 190;
-      setFit(Math.min(1, (window.innerWidth - horizontalSpace) / 580, (window.innerHeight - verticalSpace) / 700));
+      setFit(Math.min(1, (window.innerWidth - horizontalSpace) / 1160, (window.innerHeight - verticalSpace) / 700));
     };
     resize();
     window.addEventListener("resize", resize);
@@ -162,33 +165,39 @@ export default function App() {
           ))}
         </nav>
 
-        <button type="button" className="page-arrow previous" onClick={prev} disabled={page === 1} aria-label="Página anterior">
+        <button type="button" className="page-arrow previous" onClick={prev} disabled={spreadStart === 1} aria-label="Pliego anterior">
           <ChevronLeft size={30} strokeWidth={1.5} aria-hidden />
         </button>
 
         <div className="reader-scroll">
-          <div className="reader-canvas" style={{ width: 580 * scale, height: 700 * scale }}>
-            <div className="reader-page" key={page} style={{ transform: `scale(${scale})` }}>
-              <PageView page={current} capitulos={caps} onGo={goFromIndex} />
+          <div className="reader-canvas" style={{ width: 1160 * scale, height: 700 * scale }}>
+            <div className="reader-spread" key={spreadStart} style={{ transform: `scale(${scale})` }}>
+              <div className="reader-leaf left">
+                <PageView page={leftPage} capitulos={caps} side="l" onGo={goFromIndex} />
+              </div>
+              <div className="reader-leaf right">
+                {rightPage && <PageView page={rightPage} capitulos={caps} side="r" onGo={goFromIndex} />}
+              </div>
+              <span className="reader-spine" aria-hidden />
             </div>
           </div>
         </div>
 
-        <button type="button" className="page-arrow next" onClick={next} disabled={page === TOTAL} aria-label="Página siguiente">
+        <button type="button" className="page-arrow next" onClick={next} disabled={spreadEnd === TOTAL} aria-label="Pliego siguiente">
           <ChevronRight size={30} strokeWidth={1.5} aria-hidden />
         </button>
       </main>
 
       <footer className="reader-footer">
-        <button type="button" className="footer-nav" onClick={prev} disabled={page === 1}><ChevronLeft size={18} aria-hidden /><span>Anterior</span></button>
+        <button type="button" className="footer-nav" onClick={prev} disabled={spreadStart === 1}><ChevronLeft size={18} aria-hidden /><span>Anterior</span></button>
         <div className="reader-position">
-          <div className="reader-progress" aria-hidden><i style={{ width: `${page / TOTAL * 100}%` }} /></div>
-          <label>Página <input type="number" min="1" max={TOTAL} value={page} onChange={(event) => goTo(Number(event.target.value) || 1)} /> de {TOTAL}</label>
+          <div className="reader-progress" aria-hidden><i style={{ width: `${spreadEnd / TOTAL * 100}%` }} /></div>
+          <label>Páginas <input type="number" min="1" max={TOTAL} value={spreadStart} onChange={(event) => goTo(Number(event.target.value) || 1)} />–{spreadEnd} de {TOTAL}</label>
         </div>
-        <button type="button" className="footer-nav primary" onClick={next} disabled={page === TOTAL}><span>Siguiente</span><ChevronRight size={18} aria-hidden /></button>
+        <button type="button" className="footer-nav primary" onClick={next} disabled={spreadEnd === TOTAL}><span>Siguiente</span><ChevronRight size={18} aria-hidden /></button>
       </footer>
 
-      <p className="sr-only" aria-live="polite">Página {page} de {TOTAL}{activeChapter !== null ? `, ${caps[activeChapter].titulo}` : ""}</p>
+      <p className="sr-only" aria-live="polite">Páginas {spreadStart} a {spreadEnd} de {TOTAL}{activeChapter !== null ? `, ${caps[activeChapter].titulo}` : ""}</p>
       <IndexDrawer manual={manual} open={drawer} activeChapter={activeChapter} continuo={continuo}
         onToggleContinuo={() => { setDrawer(false); setContinuo(true); }}
         onClose={() => { setDrawer(false); idxBtn.current?.focus(); }}

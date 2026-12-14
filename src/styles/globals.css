@@ -318,8 +318,12 @@ button { font-family: inherit; cursor: pointer; }
 .page-arrow:disabled { opacity: .25; cursor: default; }
 .reader-scroll { min-width: 0; min-height: 0; overflow: auto; padding: 22px; text-align: center; scrollbar-color: var(--ctrl) transparent; }
 .reader-canvas { position: relative; display: inline-block; vertical-align: top; text-align: left; transition: width 180ms ease-out, height 180ms ease-out; }
-.reader-page { position: absolute; left: 0; top: 0; width: 580px; height: 700px; transform-origin: left top; background: #fff; box-shadow: 0 16px 50px rgb(20 43 37 / .22), 0 0 0 1px rgb(20 43 37 / .12); animation: reader-page-in 180ms ease-out; }
-.reader-page .page { width: 580px; height: 700px; }
+.reader-spread { position: absolute; left: 0; top: 0; width: 1160px; height: 700px; display: grid; grid-template-columns: 580px 580px; transform-origin: left top; background: #fff; box-shadow: 0 16px 50px rgb(20 43 37 / .22), 0 0 0 1px rgb(20 43 37 / .12); animation: reader-page-in 180ms ease-out; }
+.reader-leaf { position: relative; width: 580px; height: 700px; overflow: hidden; background: #fff; }
+.reader-leaf .page { width: 580px; height: 700px; }
+.reader-leaf.left { box-shadow: inset -12px 0 18px -18px rgb(20 43 37 / .6); }
+.reader-leaf.right { box-shadow: inset 12px 0 18px -18px rgb(20 43 37 / .6); }
+.reader-spine { position: absolute; z-index: 10; top: 0; bottom: 0; left: 579px; width: 2px; background: linear-gradient(90deg, rgb(20 43 37 / .28), rgb(255 255 255 / .8), rgb(20 43 37 / .18)); pointer-events: none; }
 @keyframes reader-page-in { from { opacity: .35; } }
 .reader-footer { z-index: 20; display: grid; grid-template-columns: 150px minmax(220px, 420px) 150px; align-items: center; justify-content: space-between; gap: 32px; padding: 0 28px; background: #fff; border-top: 1px solid var(--line); }
 .footer-nav { height: 42px; padding: 0 16px; border: 1px solid var(--ctrl); border-radius: 6px; background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; }
