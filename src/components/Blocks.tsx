@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, ExternalLink, Image as ImageIcon } from "lucide-react";
 import type { Bloque, Capitulo } from "../data/types";
 import { Rich } from "./Rich";
+import { BrandMark } from "./Brand";
 
 const LS_CHECK = "rn-manual-checklist";
 
@@ -146,7 +147,7 @@ export function Blocks({ bloques, capitulos, onGo }: { bloques: Bloque[]; capitu
               </div>
             );
           case "bign":
-            return <div key={i} className="bign" aria-hidden>n</div>;
+            return <BrandMark key={i} className="bign" />;
           case "toc":
             return (
               <ol key={i} className="toc">

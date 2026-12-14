@@ -4,6 +4,7 @@ import { manual as rawManual } from "./data/manual";
 import type { Capitulo, Manual } from "./data/types";
 import { PageView } from "./components/PageView";
 import { IndexDrawer } from "./components/IndexDrawer";
+import { BrandLogo } from "./components/Brand";
 
 const TOTAL = rawManual.paginas.length; // 35
 const LS_PAGE = "rn-manual-pagina";
@@ -247,7 +248,7 @@ export default function App() {
     return (
       <div className="app continuo">
         <header className="top">
-          <div className="logo-ph">Logo Ruta N</div>
+          <BrandLogo />
           <div className="run"><span>Lectura continua</span><b /></div>
           <button type="button" className="btn ghost" onClick={() => setContinuo(false)}><BookOpen size={20} strokeWidth={1.5} aria-hidden /><span>Volver al libro</span></button>
         </header>
@@ -265,7 +266,7 @@ export default function App() {
   return (
     <div className={`app ${wide ? "is-wide" : "is-narrow"}${onCover ? "" : " not-cover"}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
       <header className="top">
-        <div className="logo-ph">Logo Ruta N</div>
+        <BrandLogo />
         {!onCover && (
           <>
             <div className="run" aria-hidden><span>{running}</span>{wide && <b />}</div>
