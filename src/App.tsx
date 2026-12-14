@@ -1,20 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, List } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, Expand, List, Minus, Plus } from "lucide-react";
 import { manual as rawManual } from "./data/manual";
 import type { Capitulo, Manual } from "./data/types";
 import { PageView } from "./components/PageView";
 import { IndexDrawer } from "./components/IndexDrawer";
 import { BrandLogo } from "./components/Brand";
 
-const TOTAL = rawManual.paginas.length; // 35
+const TOTAL = rawManual.paginas.length;
 const LS_PAGE = "rn-manual-pagina";
-const FLIP_MS = 520;
-
-/** Pliegos: 0 = portada sola (derecha). k ≥ 1 = páginas 2k y 2k+1. */
-const spreadOf = (page: number) => (page <= 1 ? 0 : Math.floor(page / 2));
-const spreadPages = (s: number): [number | null, number | null] =>
-  s === 0 ? [null, 1] : [2 * s, 2 * s + 1 <= TOTAL ? 2 * s + 1 : null];
-const LAST_SPREAD = spreadOf(TOTAL);
 
 function useManual(): Manual {
   return useMemo(() => {
@@ -24,238 +17,105 @@ function useManual(): Manual {
   }, []);
 }
 
-function useMedia(q: string) {
-  const [m, setM] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q);
-    const f = () => setM(mq.matches);
-    mq.addEventListener("change", f);
-    return () => mq.removeEventListener("change", f);
-  }, [q]);
-  return m;
-}
-
 function readStartPage() {
   const h = location.hash.match(/pagina-(\d+)/);
   if (h) return Math.min(TOTAL, Math.max(1, +h[1]));
   try {
-    const v = Number(localStorage.getItem(LS_PAGE));
-    if (v >= 1 && v <= TOTAL) return v;
-  } catch { /* sin almacenamiento */ }
+    const value = Number(localStorage.getItem(LS_PAGE));
+    if (value >= 1 && value <= TOTAL) return value;
+  } catch { /* almacenamiento no disponible */ }
   return 1;
 }
-
-type Anim = { from: number; to: number; dir: "next" | "prev" };
 
 export default function App() {
   const manual = useManual();
   const caps = manual.capitulos;
   const pages = manual.paginas;
-  const wide = useMedia("(min-width: 1024px)");
-  const reduce = useMedia("(prefers-reduced-motion: reduce)");
-  const flip3d = manual.config.paso_de_pagina && !reduce;
-
-  const [page, setPage] = useState(readStartPage); // página "actual" (en pliego: la izquierda, o la portada)
-  const [anim, setAnim] = useState<Anim | null>(null);
-  const [turned, setTurned] = useState(false);
+  const [page, setPage] = useState(readStartPage);
   const [drawer, setDrawer] = useState(false);
   const [continuo, setContinuo] = useState(false);
-  const [scale, setScale] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const [fit, setFit] = useState(1);
   const idxBtn = useRef<HTMLButtonElement>(null);
-  const animRef = useRef<Anim | null>(null);
-  animRef.current = anim;
+  const touch = useRef<{ x: number; y: number } | null>(null);
 
-  const spread = spreadOf(page);
-  const pageOf = (n: number | null) => (n ? pages[n - 1] : null);
+  const activeChapter = pages[page - 1]?.capitulo ?? null;
+  const current = pages[page - 1];
+  const running = activeChapter !== null ? `${caps[activeChapter].numero}  ${caps[activeChapter].titulo}` : page === 1 ? "Portada" : "Manual de bienvenida";
+  const scale = fit * zoom;
 
-  // Capítulo activo de una página o pliego
-  const chapterOfPage = (n: number) => pages[n - 1]?.capitulo ?? null;
-  const activeChapter = useMemo(() => {
-    if (wide) {
-      const [l, r] = spreadPages(spread);
-      return (l && chapterOfPage(l)) ?? (r && chapterOfPage(r)) ?? null;
-    }
-    return chapterOfPage(page);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, spread, wide]);
+  const goTo = (target: number) => setPage(Math.min(TOTAL, Math.max(1, target)));
+  const next = () => goTo(page + 1);
+  const prev = () => goTo(page - 1);
+  const setSafeZoom = (value: number) => setZoom(Math.min(1.8, Math.max(.7, value)));
 
-  // Guardar posición y dirección
   useEffect(() => {
-    const shown = wide ? (spreadPages(spread)[0] ?? 1) : page;
-    try { localStorage.setItem(LS_PAGE, String(shown)); } catch { /* sin almacenamiento */ }
-    history.replaceState(null, "", `#pagina-${shown}`);
-  }, [page, spread, wide]);
+    try { localStorage.setItem(LS_PAGE, String(page)); } catch { /* almacenamiento no disponible */ }
+    history.replaceState(null, "", `#pagina-${page}`);
+  }, [page]);
 
-  // Escala del libro para que quepa en pantallas medianas
   useEffect(() => {
-    const f = () => setScale(Math.min(1, (window.innerWidth - 140) / 1240, (window.innerHeight - 200) / 700));
-    f();
-    window.addEventListener("resize", f);
-    return () => window.removeEventListener("resize", f);
+    const resize = () => {
+      const horizontalSpace = window.innerWidth < 760 ? 28 : 210;
+      const verticalSpace = window.innerWidth < 760 ? 180 : 190;
+      setFit(Math.min(1, (window.innerWidth - horizontalSpace) / 580, (window.innerHeight - verticalSpace) / 700));
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
   }, []);
 
-  /** Navegar a una página. En escritorio gira la hoja; en celular cambia con fundido. */
-  const goTo = useCallback((target: number) => {
-    target = Math.min(TOTAL, Math.max(1, target));
-    const running = animRef.current;
-    const cur = running ? running.to : spreadOf(page);
-    if (running) { setAnim(null); setTurned(false); }
-    if (!wide) { setPage(target); return; }
-    const to = spreadOf(target);
-    if (to === cur) { setPage(to === 0 ? 1 : 2 * to); return; }
-    if (!flip3d) { setPage(to === 0 ? 1 : 2 * to); return; }
-    setPage(cur === 0 ? 1 : 2 * cur);
-    setAnim({ from: cur, to, dir: to > cur ? "next" : "prev" });
-    setTurned(false);
-  }, [page, wide, flip3d]);
-
-  // Arranca el giro en el siguiente cuadro y lo cierra al terminar
   useEffect(() => {
-    if (!anim) return;
-    const r = requestAnimationFrame(() => requestAnimationFrame(() => setTurned(true)));
-    const t = window.setTimeout(() => {
-      setPage(anim.to === 0 ? 1 : 2 * anim.to);
-      setAnim(null);
-      setTurned(false);
-    }, FLIP_MS + 30);
-    return () => { cancelAnimationFrame(r); clearTimeout(t); };
-  }, [anim]);
-
-  const curSpread = anim ? anim.to : spread;
-  const next = () => (wide ? goTo(curSpread === 0 ? 2 : 2 * (curSpread + 1)) : goTo(page + 1));
-  const prev = () => (wide ? goTo(curSpread <= 1 ? 1 : 2 * (curSpread - 1)) : goTo(page - 1));
-  const atStart = wide ? curSpread === 0 : page === 1;
-  const atEnd = wide ? curSpread === LAST_SPREAD : page === TOTAL;
-
-  // Teclado
-  useEffect(() => {
-    const f = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && drawer) { setDrawer(false); idxBtn.current?.focus(); return; }
-      if (drawer || continuo) return;
-      const tag = (e.target as HTMLElement).tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.key === "ArrowRight") { e.preventDefault(); next(); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
-      else if (e.key === "Home") { e.preventDefault(); goTo(1); }
-      else if (e.key === "End") { e.preventDefault(); goTo(TOTAL); }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && drawer) { setDrawer(false); idxBtn.current?.focus(); return; }
+      if (drawer || continuo || ["INPUT", "TEXTAREA"].includes((event.target as HTMLElement).tagName)) return;
+      if (event.key === "ArrowRight") { event.preventDefault(); next(); }
+      else if (event.key === "ArrowLeft") { event.preventDefault(); prev(); }
+      else if (event.key === "Home") { event.preventDefault(); goTo(1); }
+      else if (event.key === "End") { event.preventDefault(); goTo(TOTAL); }
+      else if (event.key === "+" || event.key === "=") setSafeZoom(zoom + .1);
+      else if (event.key === "-") setSafeZoom(zoom - .1);
     };
-    window.addEventListener("keydown", f);
-    return () => window.removeEventListener("keydown", f);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Deslizar en pantallas táctiles
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const onPointerDown = (e: React.PointerEvent) => { if (e.pointerType !== "mouse") touch.current = { x: e.clientX, y: e.clientY }; };
-  const onPointerUp = (e: React.PointerEvent) => {
-    const t = touch.current; touch.current = null;
-    if (!t) return;
-    const dx = e.clientX - t.x, dy = e.clientY - t.y;
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") touch.current = { x: event.clientX, y: event.clientY };
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
     if (Math.abs(dx) > 60 && Math.abs(dy) < 50) (dx < 0 ? next : prev)();
   };
 
-  // Anuncio para lectores de pantalla
-  const shownPage = wide ? (spreadPages(curSpread)[0] ?? 1) : page;
-  const announce = `Página ${shownPage} de ${TOTAL}${activeChapter !== null ? `, ${caps[activeChapter].titulo}` : ""}`;
-
-  const running = activeChapter !== null ? `${caps[activeChapter].numero}  ${caps[activeChapter].titulo}` : shownPage > 1 ? "Índice" : "";
-  const onCover = wide ? curSpread === 0 && !anim : page === 1;
-
-  // Barra de progreso por capítulo
-  const progress = caps.map((c, k) => {
-    const nextP = caps[k + 1]?.pagina ?? TOTAL + 1;
-    return { c, w: nextP - c.pagina, done: activeChapter !== null && k <= activeChapter };
-  });
-
-  const goFromIndex = (n: number) => { setContinuo(false); goTo(n); };
-
-  // ---------- Libro (escritorio) ----------
-  const renderBook = () => {
-    let left: number | null, right: number | null, flipFront: number | null = null, flipBack: number | null = null;
-    if (anim && anim.dir === "next") {
-      left = spreadPages(anim.from)[0]; right = spreadPages(anim.to)[1];
-      flipFront = spreadPages(anim.from)[1]; flipBack = spreadPages(anim.to)[0];
-    } else if (anim) {
-      left = spreadPages(anim.to)[0]; right = spreadPages(anim.from)[1];
-      flipFront = spreadPages(anim.from)[0]; flipBack = spreadPages(anim.to)[1];
-    } else {
-      [left, right] = spreadPages(spread);
-    }
-    const closed = anim ? (turned ? anim.to === 0 : anim.from === 0) : spread === 0;
-    const leftStack = anim ? Math.max(anim.from, anim.to) > 0 && (turned ? anim.to > 0 : anim.from > 0) : spread > 0;
-    const tabChapter = activeChapter;
-    const lp = pageOf(left), rp = pageOf(right);
-    const fp = pageOf(flipFront), bp = pageOf(flipBack);
-
-    return (
-      <div className="stage" style={{ ["--s" as string]: scale }}>
-        <div className={`book${closed ? " closed" : ""}`}>
-          {leftStack && <><div className="edge l e1" /><div className="edge l e2" /></>}
-          <div className="edge r e1" /><div className="edge r e2" />
-          {caps.map((c, k) => {
-            const onLeft = tabChapter !== null && k < tabChapter && !closed;
-            return (
-              <button key={c.numero} type="button"
-                className={`tab ${onLeft ? "tl" : "tr"}${k === tabChapter ? " on" : ""}${c.color === "#ffffff" ? " white" : ""}`}
-                style={{ top: 56 + k * 76, background: c.color, color: c.tinta }}
-                onClick={() => goTo(c.pagina)}
-                aria-label={`Capítulo ${c.numero}: ${c.titulo}`}
-                aria-current={k === tabChapter ? "true" : undefined}>
-                <span>{c.numero}</span>
-              </button>
-            );
-          })}
-          <div className="half hl">{lp && <PageView page={lp} capitulos={caps} side="l" onGo={goFromIndex} />}</div>
-          <div className="half hr">{rp && <PageView page={rp} capitulos={caps} side="r" onGo={goFromIndex} />}</div>
-          {!closed && <div className="spine" aria-hidden />}
-          {anim && (
-            <div className={`flipper ${anim.dir}`} style={{ transform: turned ? `rotateY(${anim.dir === "next" ? -180 : 180}deg)` : "rotateY(0deg)" }} aria-hidden>
-              <div className="face front">{fp && <PageView page={fp} capitulos={caps} side={anim.dir === "next" ? "r" : "l"} onGo={goFromIndex} hidden />}</div>
-              <div className="face backf">{bp && <PageView page={bp} capitulos={caps} side={anim.dir === "next" ? "l" : "r"} onGo={goFromIndex} hidden />}</div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen();
   };
 
-  // ---------- Página sola (celular y tableta) ----------
-  const renderSingle = () => {
-    const p = pages[page - 1];
-    return (
-      <>
-        {page > 1 && (
-          <div className="mtabs" role="navigation" aria-label="Capítulos">
-            {caps.map((c, k) => (
-              <button key={c.numero} type="button" className={k === activeChapter ? "on" : ""}
-                style={{ background: c.color, color: c.tinta, outline: c.color === "#ffffff" ? "1px solid #d3d8d6" : undefined }}
-                onClick={() => goTo(c.pagina)} aria-label={`Capítulo ${c.numero}: ${c.titulo}`} aria-current={k === activeChapter ? "true" : undefined}>
-                {k === activeChapter ? c.numero : ""}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className={`mpage-wrap${page === 1 ? " is-cover" : ""}`}>
-          <div className="mpage" key={page}>
-            <PageView page={p} capitulos={caps} onGo={goFromIndex} />
-          </div>
-        </div>
-      </>
-    );
+  const goFromIndex = (target: number) => {
+    setContinuo(false);
+    goTo(target);
   };
 
-  // ---------- Página continua ----------
   if (continuo) {
     return (
       <div className="app continuo">
         <header className="top">
           <BrandLogo />
           <div className="run"><span>Lectura continua</span><b /></div>
-          <button type="button" className="btn ghost" onClick={() => setContinuo(false)}><BookOpen size={20} strokeWidth={1.5} aria-hidden /><span>Volver al libro</span></button>
+          <button type="button" className="btn ghost" onClick={() => setContinuo(false)}>
+            <BookOpen size={20} strokeWidth={1.5} aria-hidden /><span>Volver al lector</span>
+          </button>
         </header>
         <main className="cont">
-          {pages.map((p) => (
-            <div key={p.numero} id={`c-${p.numero}`} className={`cont-page t-${p.tipo}`}>
-              <PageView page={p} capitulos={caps} onGo={(n) => document.getElementById(`c-${n}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" })} />
+          {pages.map((item) => (
+            <div key={item.numero} id={`c-${item.numero}`} className={`cont-page t-${item.tipo}`}>
+              <PageView page={item} capitulos={caps} onGo={(target) => document.getElementById(`c-${target}`)?.scrollIntoView({ behavior: "smooth" })} />
             </div>
           ))}
         </main>
@@ -264,45 +124,73 @@ export default function App() {
   }
 
   return (
-    <div className={`app ${wide ? "is-wide" : "is-narrow"}${onCover ? "" : " not-cover"}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
-      <header className="top">
-        <BrandLogo />
-        {!onCover && (
-          <>
-            <div className="run" aria-hidden><span>{running}</span>{wide && <b />}</div>
-            {!wide && <span className="pg">{String(shownPage).padStart(2, "0")} / {TOTAL}</span>}
-            <button ref={idxBtn} type="button" className="btn ghost" onClick={() => setDrawer(true)} aria-haspopup="dialog">
-              <List size={20} strokeWidth={1.5} aria-hidden /><span className="lbl">Índice</span>
-            </button>
-          </>
-        )}
+    <div className="reader" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+      <header className="reader-top">
+        <div className="reader-brand">
+          <BrandLogo />
+          <span aria-hidden />
+          <div>
+            <strong>Manual de bienvenida</strong>
+            <small>{running}</small>
+          </div>
+        </div>
+        <div className="reader-tools" aria-label="Herramientas del lector">
+          <button type="button" className="reader-icon" onClick={() => setSafeZoom(zoom - .1)} disabled={zoom <= .7} aria-label="Alejar">
+            <Minus size={19} aria-hidden />
+          </button>
+          <button type="button" className="zoom-value" onClick={() => setZoom(1)} aria-label="Ajustar página a la pantalla">{Math.round(zoom * 100)}%</button>
+          <button type="button" className="reader-icon" onClick={() => setSafeZoom(zoom + .1)} disabled={zoom >= 1.8} aria-label="Acercar">
+            <Plus size={19} aria-hidden />
+          </button>
+          <button type="button" className="reader-icon fullscreen" onClick={toggleFullscreen} aria-label="Pantalla completa">
+            <Expand size={19} aria-hidden />
+          </button>
+          <button ref={idxBtn} type="button" className="reader-index" onClick={() => setDrawer(true)} aria-haspopup="dialog">
+            <List size={20} aria-hidden /><span>Índice</span>
+          </button>
+        </div>
       </header>
 
-      <main className="main" aria-roledescription="libro">
-        {wide ? renderBook() : renderSingle()}
+      <main className="reader-main" aria-roledescription="lector de libro">
+        <nav className="reader-chapters" aria-label="Capítulos">
+          {caps.map((chapter, index) => (
+            <button key={chapter.numero} type="button" className={index === activeChapter ? "active" : ""}
+              style={{ ["--chapter" as string]: chapter.color, color: chapter.tinta }}
+              onClick={() => goTo(chapter.pagina)} aria-label={`Capítulo ${chapter.numero}: ${chapter.titulo}`} aria-current={index === activeChapter ? "page" : undefined}>
+              {chapter.numero}
+            </button>
+          ))}
+        </nav>
+
+        <button type="button" className="page-arrow previous" onClick={prev} disabled={page === 1} aria-label="Página anterior">
+          <ChevronLeft size={30} strokeWidth={1.5} aria-hidden />
+        </button>
+
+        <div className="reader-scroll">
+          <div className="reader-canvas" style={{ width: 580 * scale, height: 700 * scale }}>
+            <div className="reader-page" key={page} style={{ transform: `scale(${scale})` }}>
+              <PageView page={current} capitulos={caps} onGo={goFromIndex} />
+            </div>
+          </div>
+        </div>
+
+        <button type="button" className="page-arrow next" onClick={next} disabled={page === TOTAL} aria-label="Página siguiente">
+          <ChevronRight size={30} strokeWidth={1.5} aria-hidden />
+        </button>
       </main>
 
-      <footer className="bot">
-        {onCover ? (
-          <button type="button" className="btn pri lg" onClick={next}><BookOpen size={20} strokeWidth={1.5} aria-hidden /><span>Abrir el manual</span></button>
-        ) : (
-          <>
-            <button type="button" className="btn sec" onClick={prev} disabled={atStart}><ChevronLeft size={20} strokeWidth={1.5} aria-hidden /><span>Anterior</span></button>
-            <div className="prog">
-              <div className="track" aria-hidden>
-                {progress.map(({ c, w, done }) => <i key={c.numero} style={{ flexGrow: w, background: done ? c.color : undefined }} className={c.color === "#000000" && done ? "blk" : ""} />)}
-              </div>
-              <span className="pg">Página {String(shownPage).padStart(2, "0")} de {TOTAL}</span>
-            </div>
-            <button type="button" className="btn pri" onClick={next} disabled={atEnd}><span>Siguiente</span><ChevronRight size={20} strokeWidth={1.5} aria-hidden /></button>
-          </>
-        )}
+      <footer className="reader-footer">
+        <button type="button" className="footer-nav" onClick={prev} disabled={page === 1}><ChevronLeft size={18} aria-hidden /><span>Anterior</span></button>
+        <div className="reader-position">
+          <div className="reader-progress" aria-hidden><i style={{ width: `${page / TOTAL * 100}%` }} /></div>
+          <label>Página <input type="number" min="1" max={TOTAL} value={page} onChange={(event) => goTo(Number(event.target.value) || 1)} /> de {TOTAL}</label>
+        </div>
+        <button type="button" className="footer-nav primary" onClick={next} disabled={page === TOTAL}><span>Siguiente</span><ChevronRight size={18} aria-hidden /></button>
       </footer>
 
-      <p className="sr-only" aria-live="polite">{announce}</p>
-
+      <p className="sr-only" aria-live="polite">Página {page} de {TOTAL}{activeChapter !== null ? `, ${caps[activeChapter].titulo}` : ""}</p>
       <IndexDrawer manual={manual} open={drawer} activeChapter={activeChapter} continuo={continuo}
-        onToggleContinuo={() => { setDrawer(false); setContinuo((v) => !v); }}
+        onToggleContinuo={() => { setDrawer(false); setContinuo(true); }}
         onClose={() => { setDrawer(false); idxBtn.current?.focus(); }}
         onGo={goFromIndex} />
     </div>
