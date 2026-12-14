@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 
+const logoUrl = new URL("../assets/ruta-n-logo-negro.svg", import.meta.url).href;
+
 type BrandLogoProps = {
   inverse?: boolean;
   className?: string;
@@ -9,12 +11,25 @@ export function BrandLogo({ inverse = false, className = "" }: BrandLogoProps) {
   return (
     <img
       className={`brand-logo${inverse ? " inverse" : ""}${className ? ` ${className}` : ""}`}
-      src="/brand/ruta-n-logo-negro.svg"
+      src={logoUrl}
       alt="Ruta N"
     />
   );
 }
 
 export function BrandMark({ className = "", style }: { className?: string; style?: CSSProperties }) {
-  return <span className={`brand-mark${className ? ` ${className}` : ""}`} style={style} aria-hidden="true" />;
+  return (
+    <svg
+      className={`brand-mark${className ? ` ${className}` : ""}`}
+      style={style}
+      viewBox="0 0 3265 2708"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3051.04 1677.74L3265 1747.8C3135.24 2078.5 2984.16 2321.02 2811.62 2475.45C2636.9 2629.88 2459.52 2708 2281.45 2708C2129.77 2708 2014.25 2662.86 1929.96 2579.85C1845.62 2492.92 1801.08 2378.55 1801.08 2235.35C1801.08 2109.72 1842.41 1904.05 1919.95 1624.68C2034.68 1203.97 2099.84 946.409 2120.37 848.209C2139.77 751.407 2151.46 671.98 2151.46 612.026C2151.46 545.783 2133.58 491.326 2103.52 454.478C2071.17 415.114 2032.26 398.204 1984.32 398.204C1898.63 398.204 1806.85 433.794 1708.18 508.236C1546.4 629.495 1394.62 809.544 1250.89 1052.06C1105.4 1293.98 999.281 1543.95 927.325 1802.21L698.1 2649.86L0 2678.56L545.858 563.206C549.674 540.007 553.444 520.069 553.444 500.084C553.444 446.325 535.898 405.564 497.22 378.219C460.405 349.43 388.356 334.942 284.751 334.942H144.796L183.008 83.8052L1323.5 31.2115L1121.69 914.499C1510.84 301.867 1891.05 0 2262.18 0C2429.55 0 2568.02 52.4539 2675.53 160.064C2783.05 269.398 2835.36 404.399 2835.36 567.585C2835.36 698.254 2811.62 858.924 2763.08 1048.38L2523.29 1978.49C2478.24 2125.32 2457.1 2219.14 2457.1 2257.85C2457.1 2285.43 2465.72 2306.68 2476.37 2318.6C2491.27 2332.86 2510.82 2341.01 2534.55 2341.01C2592.5 2341.01 2656.96 2305.37 2724.4 2230.98C2835.36 2105.94 2945.25 1920.26 3051.04 1677.74Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
 }
